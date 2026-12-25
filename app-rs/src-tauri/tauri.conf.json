@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "강의도구",
-  "version": "0.1.0",
   "identifier": "com.yundo.lecture",
   "build": {
     "frontendDist": [
@@ -21,9 +20,34 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": [
+      "dmg",
+      "nsis",
+      "deb",
+      "appimage"
+    ],
     "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "category": "Education",
+    "shortDescription": "실시간 강의 화면",
+    "homepage": "https://yundo-main.github.io/compaz-ct/",
+    "macOS": {
+      "signingIdentity": "-",
+      "entitlements": "Entitlements.plist"
+    },
+    "windows": {
+      "nsis": {
+        "languages": [
+          "Korean"
+        ]
+      }
+    }
   }
 }

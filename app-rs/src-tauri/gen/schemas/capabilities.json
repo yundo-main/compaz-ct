@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"첫 화면(서버 주소 입력)만 앱 기능을 부를 수 있다. 강의 화면(lecture, sub-*)에는 아무 권한도 주지 않는다.","local":true,"windows":["connect"],"permissions":["allow-open-server"]}}
+{"default":{"identifier":"default","description":"첫 화면(서버 주소 입력)만 앱 기능을 부를 수 있다. 강의 화면(lecture, sub-*)에는 아무 권한도 주지 않는다.","local":true,"windows":["connect"],"permissions":["allow-open-server","core:app:allow-version"]}}

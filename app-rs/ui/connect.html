@@ -15,7 +15,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline
 <form id="f"><h1>강의도구</h1><p>강의자가 알려 준 서버 주소를 입력하세요.</p>
 <label>서버 주소<input id="addr" placeholder="192.168.0.5:8765" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus></label>
 <button id="go">들어가기</button><div id="err" role="alert"></div><div id="recent"></div>
-<button id="check" type="button">이 컴퓨터에서 되는 기능 점검</button></form>
+<button id="check" type="button">이 컴퓨터에서 되는 기능 점검</button><p id="ver"></p></form>
 <script>
 const $=id=>document.getElementById(id);
 let recent=[];try{recent=JSON.parse(localStorage.recent||"[]").filter(x=>typeof x==="string").slice(0,3)}catch(e){}
@@ -26,5 +26,6 @@ async function open_(check){$("err").textContent="";$("go").disabled=$("check").
  try{const before=localStorage.recent;localStorage.recent=JSON.stringify([address,...recent.filter(x=>x!==address)].slice(0,3)); // 연결되면 이 창이 바로 닫히므로 먼저 적어 둔다
   try{await window.__TAURI__.core.invoke("open_server",{address,check})}catch(e){before===undefined?delete localStorage.recent:localStorage.recent=before;throw e}}
  catch(e){$("err").textContent=String(e);$("go").disabled=$("check").disabled=false;$("go").textContent="들어가기"}}
+window.__TAURI__.app.getVersion().then(v=>$("ver").textContent="버전 "+v).catch(()=>{});
 $("f").onsubmit=e=>{e.preventDefault();open_(false)};$("check").onclick=()=>open_(true);
 </script></body></html>

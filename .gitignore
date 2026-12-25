@@ -23,3 +23,6 @@ venv/
 # OS / 에디터
 .DS_Store
 .idea/
+
+# 다운로드 페이지의 버전 목록 (배포할 때 만든다)
+site/releases.json

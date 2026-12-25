@@ -6,6 +6,7 @@
     "connect"
   ],
   "permissions": [
-    "allow-open-server"
+    "allow-open-server",
+    "core:app:allow-version"
   ]
 }

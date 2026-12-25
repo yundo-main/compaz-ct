@@ -1,0 +1,70 @@
+# v0.1.0 같은 태그가 올라오면 세 운영체제용 설치 파일을 만들어 공개한다. (scripts/release.sh)
+# 손으로 실행하면(workflow_dispatch) 만들어 보기만 하고 공개하지 않는다.
+name: 앱 배포
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target # .cargo/config.toml의 개인 경로 대신 쓴다
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, args: "--target universal-apple-darwin --bundles dmg" }
+          - { os: windows-latest, args: "--bundles nsis" }
+          - { os: ubuntu-22.04, args: "--bundles deb,appimage" } # 오래된 리눅스에서도 돌도록 낮은 버전에서 만든다
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v7
+      - name: 태그와 버전 번호가 같은지 확인
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" app-rs/src-tauri/Cargo.toml && test -n "$(scripts/changelog.sh "${GITHUB_REF_NAME#v}")"
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf xdg-utils
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo test --locked --manifest-path app-rs/src-tauri/Cargo.toml
+      - name: 설치 파일 만들기
+        working-directory: app-rs/src-tauri
+        run: npx --yes @tauri-apps/cli@2.13.1 build ${{ matrix.args }} -- --locked
+      - name: 파일 이름 맞추기
+        run: |
+          v="$(sed -n 's/^version = "\(.*\)"/\1/p' app-rs/src-tauri/Cargo.toml | head -1)"; mkdir out
+          find target -path '*/release/bundle/*' -type f \( -name '*.dmg' -o -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) | while IFS= read -r f; do
+            case "$f" in
+              *.dmg) n=mac.dmg ;; *.exe) n=windows-setup.exe ;; *.deb) n=linux.deb ;; *.AppImage) n=linux.AppImage ;;
+            esac
+            cp "$f" "out/lecture-app-$v-$n"
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with: { name: "app-${{ runner.os }}", path: out, if-no-files-found: error }
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 릴리스 만들기
+      actions: write # 다운로드 페이지 새로 고치기
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: out, merge-multiple: true }
+      - name: 공개
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$(ls out | wc -l)" -eq 4
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          scripts/changelog.sh "$v" > notes.md
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "강의도구 $v" --notes-file notes.md
+          gh workflow run pages.yml --ref main

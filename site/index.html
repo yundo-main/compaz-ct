@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:">
+<title>강의도구 내려받기</title><meta name="description" content="강의도구 앱을 내려받습니다. Mac, Windows, 리눅스용이 있습니다.">
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--ink:#111827;--muted:#5b6472;--line:#e5e7eb;--accent:#2563eb;--accent-h:#1d4ed8;--soft:#f3f4f6}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0f14;--panel:#161a21;--ink:#e5e7eb;--muted:#9ca3af;--line:#272d38;--accent:#3b82f6;--accent-h:#2563eb;--soft:#1f242e}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:720px;margin:0 auto;padding:56px 20px 72px;display:grid;gap:40px}
+.top{text-align:center;display:grid;justify-items:center;gap:10px}.top img{width:88px;height:88px}
+h1{font-size:30px;line-height:1.25;margin:0}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:0}p{margin:0}.muted{color:var(--muted);font-size:14px}
+a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+#main{display:inline-block;margin-top:10px;padding:13px 28px;border-radius:12px;background:var(--accent-h);color:#fff;font-weight:600;text-decoration:none}#main:hover{filter:brightness(1.1)}
+.list{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.list li{display:flex;align-items:center;gap:12px;padding:13px 18px}.list li+li{border-top:1px solid var(--line)}.list span{flex:1}.list small{color:var(--muted)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}details+details{margin-top:10px}summary{cursor:pointer;font-weight:600}summary small{color:var(--muted);font-weight:400;margin-left:8px}
+details ul,details ol{margin:10px 0 4px;padding-left:22px}details p{margin-top:10px}.files{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:10px}
+code{background:var(--soft);border-radius:5px;padding:1px 5px;font-size:.9em}
+</style></head><body><main>
+<section class="top"><img src="icon.png" alt=""><h1>강의도구</h1><p>실시간 강의를 보고, 채팅하고, 화면을 공유하는 앱입니다.</p>
+<a id="main" href="https://github.com/yundo-main/compaz-ct/releases/latest">내려받기</a><p id="info" class="muted" role="status">버전 정보를 불러오는 중입니다.</p></section>
+<section id="all" hidden><h2>운영체제별 파일</h2><ul class="list" id="files"></ul></section>
+<section><h2>설치 방법</h2><p class="muted" style="margin-bottom:12px">아직 개발자 서명이 없는 앱이라 처음 열 때 운영체제가 경고를 띄웁니다. 이 페이지에서 받은 파일일 때만 아래 순서로 여세요.</p>
+<details data-os="mac"><summary>Mac</summary><ol><li>내려받은 파일을 열고 <b>강의도구</b>를 응용 프로그램 폴더로 옮깁니다.</li><li>앱을 한 번 엽니다. 열 수 없다는 안내가 나오면 닫습니다.</li><li><b>시스템 설정 → 개인정보 보호 및 보안</b>에서 아래로 내려 <b>그래도 열기</b>를 누릅니다.</li><li>카메라, 마이크, 로컬 네트워크 사용을 물으면 허용합니다. 화면을 공유할 때는 화면 녹화 허용도 물을 수 있습니다.</li></ol></details>
+<details data-os="windows"><summary>Windows</summary><ol><li>내려받은 파일을 실행합니다.</li><li><b>Windows의 PC 보호</b> 창이 나오면 <b>추가 정보 → 실행</b>을 누릅니다.</li><li>안내에 따라 설치합니다. 화면 표시에 필요한 WebView2가 없으면 함께 설치되므로 인터넷에 연결되어 있어야 합니다.</li></ol></details>
+<details data-os="linux"><summary>리눅스</summary><ul><li>Ubuntu, Debian: <code>sudo apt install ./내려받은파일.deb</code></li><li>그 밖: AppImage 파일에 실행 권한을 주고 엽니다. <code>chmod +x 내려받은파일.AppImage</code></li></ul><p class="muted">배포판에 따라 카메라와 화면 공유가 되지 않을 수 있습니다.</p></details></section>
+<section><h2>처음 쓸 때</h2><p>앱을 열고 강의자가 알려 준 서버 주소를 넣으세요. 예: <code>192.168.0.5:8765</code></p></section>
+<section id="hist" hidden><h2>버전별 바뀐 내용</h2><div id="vers"></div></section>
+<p class="muted"><a href="https://github.com/yundo-main/compaz-ct/releases">GitHub에서 모든 버전 보기</a></p>
+</main><script>
+const $=id=>document.getElementById(id),el=(t,x,p={})=>{const e=Object.assign(document.createElement(t),p);if(x!=null)e.append(x);return e};
+const KINDS=[["mac.dmg","mac","Mac","Apple 칩·인텔 공용"],["windows-setup.exe","windows","Windows","64비트"],["linux.deb","linux","리눅스 (.deb)","Ubuntu, Debian"],["linux.AppImage","linux","리눅스 (AppImage)","그 밖의 배포판"]];
+const kind=f=>KINDS.find(k=>f.name.endsWith(k[0])),mb=n=>(n/1048576).toFixed(1)+" MB",day=d=>new Date(d).toLocaleDateString("ko-KR",{year:"numeric",month:"long",day:"numeric"});
+const ua=navigator.userAgent,phone=/Android|iPhone|iPad/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1),os=phone?"":/Windows/.test(ua)?"windows":/Mac/.test(ua)?"mac":/Linux/.test(ua)?"linux":"";
+const my=document.querySelector(`details[data-os="${os}"]`);if(my)my.open=true;
+// 바뀐 내용은 글과 "- " 목록만 쓴다. 태그로 해석하지 않는다
+function notes(t){const box=el("div");let ul=null;for(const l of(t||"").split(/\r?\n/)){const m=/^[-*] (.*)/.exec(l);if(m){ul=ul||box.appendChild(el("ul"));ul.append(rich(m[1],"li"))}else{ul=null;if(l.trim())box.append(rich(l.replace(/^#+ /,""),"p"))}}return box}
+function rich(t,tag){const e=el(tag);t.split(/`([^`]+)`/).forEach((x,i)=>e.append(i%2?el("code",x):x));return e}
+fetch("releases.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(R=>{
+ if(!R.length){$("info").textContent="아직 공개된 버전이 없습니다.";$("main").hidden=true;return}
+ const v=R[0],fs=KINDS.map(k=>v.files.find(f=>kind(f)===k)).filter(Boolean),best=fs.find(f=>kind(f)[1]===os);
+ if(best){$("main").href=best.url;$("main").textContent=`${kind(best)[2]}용 내려받기`}else{$("main").href="#all";$("main").textContent="파일 고르기"}
+ $("info").textContent=(phone?"휴대폰용 앱은 없습니다. 컴퓨터에서 받아 주세요. ":"")+`버전 ${v.version} · ${day(v.date)}${best?" · "+mb(best.size):""}`;
+ for(const f of fs){const li=el("li"),s=el("span",kind(f)[2]+" ");s.append(el("small",kind(f)[3]+" · "+mb(f.size)));li.append(s,el("a","내려받기",{href:f.url,ariaLabel:kind(f)[2]+" 내려받기"}));$("files").append(li)}$("all").hidden=false;
+ R.forEach((r,i)=>{const d=el("details",null,{open:!i}),s=el("summary","버전 "+r.version);s.append(el("small",day(r.date)+(i?"":" · 최신")));d.append(s,notes(r.notes));
+  if(i){const p=el("div",null,{className:"files"});for(const f of r.files)if(kind(f))p.append(el("a",kind(f)[2],{href:f.url}));d.append(p)}$("vers").append(d)});$("hist").hidden=false
+}).catch(()=>{$("info").textContent="버전 정보를 불러오지 못했습니다. 버튼을 누르면 GitHub에서 받을 수 있습니다."});
+</script></body></html>

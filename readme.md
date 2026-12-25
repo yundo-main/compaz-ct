@@ -12,6 +12,7 @@ Produced by yundo
 | [web/](web/) | 브라우저 화면 (강의 화면 `index.html`, 다시보기 `replay.html`). 서버 실행 파일에 포함됨 |
 | [restream-rs/](restream-rs/README.md) | YouTube 송출. 평소에는 강의 서버 안에서 함께 돈다 |
 | [paint-rs/](paint-rs/README.md) | 그림판과 화면 그림판 (Rust + Tauri) |
+| [site/](site/index.html) | [앱 다운로드 페이지](https://yundo-main.github.io/compaz-ct/) |
 | [app-rs/](app-rs/README.md) | 강의도구 앱 시제품 (Rust + Tauri). `web/` 화면을 앱 안에 넣어 서버에 연결한다 |
 | [server/](server/) | MediaMTX 설정(`mediamtx.yml`)과 실행 중 생기는 데이터(계정·수업 기록 DB, 녹화 이벤트, 업로드) |
 | [docs/](docs/) | 개발 문서 |
