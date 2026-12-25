@@ -37,6 +37,9 @@ cargo test --manifest-path server-rs/Cargo.toml
 | 환경변수 | 기본값 |
 |---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `8765` |
+| `HTTPS_PORT` | `8443` (`0`이면 끔) |
+| `TLS_CERT` / `TLS_KEY` | 없음. 없으면 `DATA_DIR/tls`에 로컬 인증기관을 만든다 |
+| `MEDIA_URL` / `PLAYBACK_URL` | `http://127.0.0.1:8889` / `http://127.0.0.1:9996` |
 | `LECTURE_SECRET` | (자동) 처음 켤 때 만들어 DB에 저장 |
 | `TEACHER_PASSWORD` / `ADMIN_PASSWORD` | (없음) 정하면 켤 때 그 계정을 맞춘다 |
 | `DATA_DIR` | `server/data` (계정·수업 기록 DB) |

@@ -2,6 +2,7 @@
 //! 화면이 앱 안에 있어서 서버가 `http://IP` 주소여도 카메라·화면 공유를 쓸 수 있다.
 
 mod check;
+mod share;
 
 use std::{
     net::{TcpStream, ToSocketAddrs},
@@ -9,6 +10,7 @@ use std::{
 };
 use tauri::{
     AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    menu::{Menu, MenuItem, Submenu},
     webview::{DownloadEvent, NewWindowResponse, PermissionKind, PermissionResponse},
 };
 
@@ -137,6 +139,28 @@ fn open_browser(url: &str) {
     let _ = std::process::Command::new(cmd).args(args).arg(url).spawn();
 }
 
+/// 마우스·키보드 공유 창. 강의 화면과 따로 떠 있다
+fn share_window(app: &AppHandle) -> tauri::Result<()> {
+    match app.get_webview_window("share") {
+        Some(w) => w.set_focus(),
+        None => WebviewWindowBuilder::new(app, "share", WebviewUrl::App("share.html".into())).title("마우스 공유").inner_size(420.0, 600.0).build().map(|_| ()),
+    }
+}
+
+#[tauri::command]
+async fn open_share(app: AppHandle) -> Result<(), String> {
+    share_window(&app).map_err(|e| e.to_string())
+}
+
+/// 강의 화면을 연 뒤에도 공유 창을 열 수 있게 메뉴에 넣는다
+fn add_menu(app: &AppHandle) -> tauri::Result<()> {
+    let menu = Menu::default(app)?;
+    let item = MenuItem::with_id(app, "share", "마우스 공유 열기", true, None::<&str>)?;
+    menu.append(&Submenu::with_items(app, "공유", true, &[&item])?)?;
+    app.set_menu(menu)?;
+    Ok(())
+}
+
 fn connect_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     WebviewWindowBuilder::new(app, "connect", WebviewUrl::App("connect.html".into())).title("강의도구").inner_size(460.0, 520.0).resizable(false).build()
 }
@@ -146,14 +170,22 @@ pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     let auto = args.iter().position(|a| a == "--check").and_then(|i| args.get(i + 1)).cloned();
     tauri::Builder::default()
+        .manage(share::Share::default())
+        .on_menu_event(|app, e| {
+            if e.id() == "share" {
+                let app = app.clone();
+                let _ = app.clone().run_on_main_thread(move || drop(share_window(&app)));
+            }
+        })
         .setup(move |app| {
+            add_menu(app.handle())?;
             match auto {
                 Some(a) => lecture_window(app.handle(), server_url(&a)?, Some(true))?,
                 None => connect_window(app.handle())?,
             };
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![open_server])
+        .invoke_handler(tauri::generate_handler![open_server, open_share, share::share_status, share::share_listen, share::share_connect, share::share_allow, share::share_stop])
         .run(tauri::generate_context!())
         .expect("강의도구 앱을 실행하지 못했습니다");
 }

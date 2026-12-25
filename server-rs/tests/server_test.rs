@@ -1372,6 +1372,45 @@ async fn student_dual_screen() {
 }
 
 #[tokio::test]
+async fn remote_control_stays_between_my_own_computers() {
+    let s = start().await;
+    let (t, k, l) = (s.login("teacher", "teacher").await, s.login("kim", "").await, s.login("lee", "").await);
+    let on = |tok: &str, dev: &str| {
+        let url = format!("ws://{}/ws/r9?token={tok}&dev={dev}", s.addr);
+        async move { connect_async(url).await.unwrap().0 }
+    };
+    let (mut a, mut b) = (on(&k, "aaaaaaaa1").await, on(&k, "bbbbbbbb1").await);
+    let mut other = on(&l, "llllllll1").await;
+    let remote = |p: Value| json!({"type": "DUAL_REMOTE", "payload": p});
+    send(&mut a, remote(json!({"kind": "ask", "from": "spoofed0000"}))).await;
+    assert_eq!(until(&mut b, "DUAL_REMOTE", |_| true).await, json!({"kind": "ask", "from": "aaaaaaaa1"}), "보낸 곳은 서버가 정한다");
+    // 값은 정리해서 전하고, 모르는 종류는 버린다
+    send(&mut a, remote(json!({"kind": "shell"}))).await;
+    send(&mut a, remote(json!({"kind": "click", "x": 9, "y": -3, "extra": 1, "to": "bbbbbbbb1"}))).await;
+    assert_eq!(until(&mut b, "DUAL_REMOTE", |_| true).await, json!({"kind": "click", "x": 1.0, "y": 0.0, "from": "aaaaaaaa1"}));
+    // 다른 사람에게는 가지 않는다: 같은 방의 채팅을 받을 때까지 조작 메시지가 없어야 한다
+    send(&mut a, json!({"type": "CHAT", "payload": {"text": "done"}})).await;
+    loop {
+        let m = recv(&mut other).await;
+        assert_ne!(m["type"], "DUAL_REMOTE");
+        if m["type"] == "CHAT" {
+            break;
+        }
+    }
+    // 강의자는 쓰지 않는다
+    let (mut t1, mut t2) = (on(&t, "tttttttt1").await, on(&t, "tttttttt2").await);
+    send(&mut t1, remote(json!({"kind": "ask"}))).await;
+    send(&mut t1, json!({"type": "CHAT", "payload": {"text": "t"}})).await;
+    loop {
+        let m = recv(&mut t2).await;
+        assert_ne!(m["type"], "DUAL_REMOTE");
+        if m["type"] == "CHAT" && m["payload"]["text"] == "t" {
+            break;
+        }
+    }
+}
+
+#[tokio::test]
 async fn clipboard_between_two_computers() {
     let s = start().await;
     let (t, k, l) = (s.login("teacher", "teacher").await, s.login("kim", "").await, s.login("lee", "").await);
@@ -1438,4 +1477,31 @@ async fn clipboard_between_two_computers() {
         saved += &std::fs::read_to_string(f.unwrap().path()).unwrap();
     }
     assert!(!saved.contains("비밀 메모") && !s.accounts.records().all_chat("c1").iter().any(|c| c.to_string().contains("비밀 메모")));
+}
+
+/// HTTPS 화면의 영상 요청은 영상 서버로 그대로 전달하고, 끝낼 주소는 이 서버를 거치게 바꾼다
+#[tokio::test]
+async fn media_requests_are_relayed() {
+    use axum::{Router, http::{HeaderMap, Method, Uri}, routing::any};
+    let up = Router::new().fallback(any(|m: Method, u: Uri, h: HeaderMap, body: String| async move {
+        let ct = h.get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+        (axum::http::StatusCode::CREATED, [("location", "/r1/whip/abc".to_string()), ("content-type", "application/sdp".to_string())], format!("{m} {u} {ct} {body}"))
+    }));
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, up).await.unwrap() });
+    let s = start_cfg(|c| (c.media_url, c.playback_url) = (addr.clone(), addr.clone())).await;
+    let base = format!("http://{}", s.addr);
+    let r = s.http.post(format!("{base}/media/r1/whip?token=t.k")).header("content-type", "application/sdp").body("offer").send().await.unwrap();
+    assert_eq!(r.status(), 201);
+    assert_eq!(r.headers()["location"], "/media/r1/whip/abc");
+    assert_eq!(r.text().await.unwrap(), "POST /r1/whip?token=t.k application/sdp offer");
+    let r = s.http.get(format!("{base}/playback/list?path=r1&token=t")).send().await.unwrap();
+    assert!(r.text().await.unwrap().starts_with("GET /list?path=r1&token=t"));
+    let r = s.http.delete(format!("{base}/media/r1/whip/abc")).send().await.unwrap();
+    assert!(r.text().await.unwrap().starts_with("DELETE /r1/whip/abc"));
+    for bad in ["/media/a/%2e%2e%2f%2e%2e/x", "/media/a%3Fb"] {
+        assert_eq!(s.http.get(format!("{base}{bad}")).send().await.unwrap().status(), 404, "{bad}");
+    }
+    assert_eq!(s.get("/ca.crt").await.status(), 404); // HTTPS를 켜지 않으면 인증서도 없다
 }

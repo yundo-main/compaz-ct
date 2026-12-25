@@ -183,10 +183,82 @@
           "markdownDescription": "Enables the open_server command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_share command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-share",
+          "markdownDescription": "Enables the open_share command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the share_allow command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share-allow",
+          "markdownDescription": "Enables the share_allow command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the share_connect command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share-connect",
+          "markdownDescription": "Enables the share_connect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the share_listen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share-listen",
+          "markdownDescription": "Enables the share_listen command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the share_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share-status",
+          "markdownDescription": "Enables the share_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the share_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share-stop",
+          "markdownDescription": "Enables the share_stop command without any pre-configured scope."
+        },
+        {
           "description": "Denies the open_server command without any pre-configured scope.",
           "type": "string",
           "const": "deny-open-server",
           "markdownDescription": "Denies the open_server command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_share command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-share",
+          "markdownDescription": "Denies the open_share command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share_allow command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share-allow",
+          "markdownDescription": "Denies the share_allow command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share_connect command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share-connect",
+          "markdownDescription": "Denies the share_connect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share_listen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share-listen",
+          "markdownDescription": "Denies the share_listen command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share-status",
+          "markdownDescription": "Denies the share_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share-stop",
+          "markdownDescription": "Denies the share_stop command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>마우스 공유</title>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb;--soft:#f3f4f6;--danger:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0f14;--panel:#161a21;--ink:#e5e7eb;--muted:#9ca3af;--line:#272d38;--accent:#3b82f6;--soft:#1f242e;--danger:#f87171}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;padding:20px}
+main{max-width:380px;margin:0 auto;display:grid;gap:12px}section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px}
+h2{font-size:15px;margin:0}p{margin:0;color:var(--muted);font-size:13px}[hidden]{display:none!important}
+input,select,button{font:inherit;color:inherit;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:9px 12px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.go{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+#code{font:600 34px/1.2 ui-monospace,monospace;letter-spacing:6px;text-align:center}#msg{color:var(--danger);text-align:center;min-height:1.5em;font-size:13px}
+</style></head><body><main>
+<section id="recv"><h2>이 컴퓨터를 조작하게 하기 (받기)</h2><p>아래를 누르면 코드가 나옵니다. 조작할 컴퓨터에 주소와 코드를 입력하세요.</p><button class="go" id="listen">받기</button></section>
+<section id="ctrl"><h2>다른 컴퓨터 조작하기</h2>
+<label>상대 주소<input id="addr" placeholder="192.168.0.7" autocomplete="off" spellcheck="false"></label>
+<label>상대 화면의 코드<input id="pin" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+<label>상대 컴퓨터의 위치<select id="side"><option value="right">오른쪽</option><option value="left">왼쪽</option></select></label>
+<button class="go" id="connect">연결</button></section>
+<section id="now" hidden><h2 id="title"></h2><div id="code"></div><p id="info"></p>
+<button class="go" id="allow" hidden>허용</button><button id="stop">끊기</button></section>
+<p>되찾기 (조작하는 컴퓨터에서)<br>Windows: <b>Ctrl + Alt + Win + Backspace</b><br>Mac: <b>⌃ + ⌥ + ⌘ + ⌫</b></p>
+<p>Windows 방화벽이 물으면 <b>개인 네트워크</b>에서 허용해 주세요. 관리자 권한으로 실행한 프로그램은 조작할 수 없습니다.</p>
+<div id="msg" role="alert"></div></main>
+<script src="share.js"></script></body></html>

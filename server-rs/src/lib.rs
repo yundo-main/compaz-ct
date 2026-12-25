@@ -6,9 +6,11 @@ pub mod auth;
 pub mod config;
 pub mod discord;
 pub mod dual;
+mod proxy;
 pub mod recorder;
 pub mod records;
 pub mod rooms;
+pub mod tls;
 
 use auth::Claims;
 use axum::{
@@ -21,7 +23,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
-    routing::{get, post},
+    routing::{any, get, post},
 };
 use config::Config;
 use futures_util::{SinkExt, StreamExt};
@@ -118,6 +120,7 @@ pub fn build_app(cfg: Config) -> Router {
         .route("/api/discord/{room_id}", get(discord_get).post(discord_set))
         .route("/api/overlay", get(overlay_status).post(overlay_start))
         .route("/api/overlay/monitors", get(overlay_monitors))
+        .route("/api/folder", get(folder_status).post(folder_open))
         .route("/api/youtube/status", get(yt_status))
         .route("/api/youtube/start", post(yt_start))
         .route("/api/youtube/stop", post(yt_stop))
@@ -128,6 +131,9 @@ pub fn build_app(cfg: Config) -> Router {
         .route("/api/clip/{room_id}", post(clip_add).layer(DefaultBodyLimit::max(dual::IMAGE_MAX)))
         .route("/api/clip/{room_id}/{id}", get(clip_get))
         .route("/ws/{room_id}", get(ws_upgrade))
+        .route("/ca.crt", get(ca_cert))
+        .route("/media/{*path}", any(proxy::media))
+        .route("/playback/{*path}", any(proxy::playback))
         .with_state(state)
         .layer(middleware::from_fn(allow_app))
 }
@@ -144,8 +150,9 @@ async fn allow_app(req: Request, next: Next) -> Response {
     let h = res.headers_mut();
     h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
     h.append(header::VARY, HeaderValue::from_static("Origin"));
+    h.insert(header::ACCESS_CONTROL_EXPOSE_HEADERS, HeaderValue::from_static("Location")); // 영상 연결을 끝낼 주소
     if ask {
-        h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST"));
+        h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST, PATCH, DELETE"));
         h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("Content-Type"));
         h.insert("access-control-allow-private-network", HeaderValue::from_static("true"));
         h.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
@@ -284,6 +291,14 @@ fn from_this_pc(peer: &Peer, headers: &HeaderMap) -> bool {
     let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
     let name = host.rsplit_once(':').filter(|(_, p)| p.chars().all(|c| c.is_ascii_digit())).map_or(host, |(h, _)| h);
     loopback && ["localhost", "127.0.0.1", "[::1]"].contains(&name) && !headers.contains_key("x-forwarded-for") && !headers.contains_key("forwarded")
+}
+
+/// 접속하는 기기에 설치할 로컬 인증기관의 공개 인증서(비밀이 아니다)
+async fn ca_cert(State(st): State<AppState>) -> Response {
+    match &st.cfg.ca_pem {
+        Some(pem) => ([(header::CONTENT_TYPE, "application/x-x509-ca-cert"), (header::CONTENT_DISPOSITION, "attachment; filename=\"lecture-ca.crt\"")], pem.clone()).into_response(),
+        None => api_err(StatusCode::NOT_FOUND, "Not Found"),
+    }
 }
 
 async fn setup_state(State(st): State<AppState>, peer: Peer, headers: HeaderMap) -> Response {
@@ -553,25 +568,81 @@ async fn discord_set(State(st): State<AppState>, Path(room_id): Path<String>, Qu
     discord_view(&st, &room_id)
 }
 
+// ---------- 녹화 폴더 열기 (서버 PC의 파일 탐색기) ----------
+
+/// 폴더 창은 서버 PC에 뜨므로 화면 그림판처럼 서버 PC의 강의자만 쓴다
+fn at_server_pc(st: &AppState, token: &str, peer: &Peer, headers: &HeaderMap) -> Result<bool, Response> {
+    require_staff(st, token)?;
+    Ok(peer.as_ref().is_some_and(|Extension(ConnectInfo(a))| is_own_ip(a.ip())) && !headers.contains_key("x-forwarded-for") && !headers.contains_key("forwarded"))
+}
+
+/// 강의실의 녹화 영상 폴더. 아직 녹화가 없으면 전체 녹화 폴더
+fn video_folder(base: &std::path::Path, room: &str) -> std::path::PathBuf {
+    let dir = recorder::safe_room(room).map(|r| base.join(r)).filter(|d| d.is_dir()).unwrap_or_else(|| base.to_path_buf());
+    std::path::absolute(&dir).unwrap_or(dir)
+}
+
+#[derive(Deserialize)]
+struct FolderQuery {
+    #[serde(default)]
+    token: String,
+    #[serde(default)]
+    room: String,
+}
+
+async fn folder_status(State(st): State<AppState>, Query(q): Query<FolderQuery>, peer: Peer, headers: HeaderMap) -> Response {
+    match at_server_pc(&st, &q.token, &peer, &headers) {
+        Ok(here) => Json(json!({"enabled": here})).into_response(),
+        Err(r) => r,
+    }
+}
+
+async fn folder_open(State(st): State<AppState>, Query(q): Query<FolderQuery>, peer: Peer, headers: HeaderMap) -> Response {
+    match at_server_pc(&st, &q.token, &peer, &headers) {
+        Ok(true) => {}
+        Ok(false) => return api_err(StatusCode::FORBIDDEN, "서버 PC에서 접속한 강의자만 열 수 있습니다."),
+        Err(r) => return r,
+    }
+    let dir = video_folder(&st.cfg.video_dir, &q.room);
+    if !dir.is_dir() {
+        return api_err(StatusCode::NOT_FOUND, "아직 녹화한 영상이 없습니다.");
+    }
+    let program = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+    match std::process::Command::new(program).arg(&dir).stdin(std::process::Stdio::null()).spawn() {
+        Ok(mut child) => {
+            std::thread::spawn(move || child.wait());
+            Json(json!({"ok": true, "path": dir.to_string_lossy()})).into_response()
+        }
+        Err(_) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "폴더를 열지 못했습니다."),
+    }
+}
+
 // ---------- 화면 그림판 (서버 PC에 투명 그림판 앱 띄우기) ----------
 
+/// 이 컴퓨터의 주소인지. 서버 PC에서 `http://192.168.x.x`처럼 자기 IP로 접속해도 서버 PC로 본다.
+/// 자기 주소에만 소켓을 열 수 있는 것을 이용한다. 다른 컴퓨터는 이 주소를 출발지로 TCP 연결을 맺을 수 없다.
+fn is_own_ip(ip: std::net::IpAddr) -> bool {
+    let ip = ip.to_canonical();
+    ip.is_loopback() || (!ip.is_unspecified() && std::net::UdpSocket::bind((ip, 0)).is_ok())
+}
+
 /// 앱은 서버 PC의 화면에 뜨므로, 서버 PC에서 접속한 강의자만 쓸 수 있다. 실행 파일은 설정한 것만 띄운다.
-fn overlay_app(st: &AppState, token: &str, peer: &Peer) -> Result<Option<std::path::PathBuf>, Response> {
+fn overlay_app(st: &AppState, token: &str, peer: &Peer, headers: &HeaderMap) -> Result<Option<std::path::PathBuf>, Response> {
     require_staff(st, token)?;
-    let local = peer.as_ref().is_some_and(|Extension(ConnectInfo(a))| a.ip().is_loopback());
+    let local = peer.as_ref().is_some_and(|Extension(ConnectInfo(a))| is_own_ip(a.ip())) && !headers.contains_key("x-forwarded-for") && !headers.contains_key("forwarded");
     Ok(st.cfg.paint_app.clone().filter(|p| local && p.is_file()))
 }
 
-async fn overlay_status(State(st): State<AppState>, Query(q): Query<TokenQuery>, peer: Peer) -> Response {
-    match overlay_app(&st, &q.token, &peer) {
+async fn overlay_status(State(st): State<AppState>, Query(q): Query<TokenQuery>, peer: Peer, headers: HeaderMap) -> Response {
+    match overlay_app(&st, &q.token, &peer, &headers) {
         Ok(app) => Json(json!({"enabled": app.is_some()})).into_response(),
         Err(r) => r,
     }
 }
 
 /// 서버 PC의 모니터 배치. 앱이 JSON으로 알려 주는 것을 그대로 돌려준다.
-async fn overlay_monitors(State(st): State<AppState>, Query(q): Query<TokenQuery>, peer: Peer) -> Response {
-    let app = match overlay_app(&st, &q.token, &peer) {
+async fn overlay_monitors(State(st): State<AppState>, Query(q): Query<TokenQuery>, peer: Peer, headers: HeaderMap) -> Response {
+    let app = match overlay_app(&st, &q.token, &peer, &headers) {
         Ok(Some(app)) => app,
         Ok(None) => return api_err(StatusCode::FORBIDDEN, "서버 PC에서 접속한 강의자만 띄울 수 있습니다."),
         Err(r) => return r,
@@ -594,8 +665,8 @@ struct OverlayStart {
     monitor: Option<u32>,
 }
 
-async fn overlay_start(State(st): State<AppState>, Query(q): Query<OverlayStart>, peer: Peer) -> Response {
-    let app = match overlay_app(&st, &q.token, &peer) {
+async fn overlay_start(State(st): State<AppState>, Query(q): Query<OverlayStart>, peer: Peer, headers: HeaderMap) -> Response {
+    let app = match overlay_app(&st, &q.token, &peer, &headers) {
         Ok(Some(app)) => app,
         Ok(None) => return api_err(StatusCode::FORBIDDEN, "서버 PC에서 접속한 강의자만 띄울 수 있습니다."),
         Err(r) => return r,
@@ -1038,6 +1109,8 @@ struct Me {
     id: String,
     name: String,
     role: String,
+    /// 이 연결이 있는 컴퓨터 번호(없으면 빈 글자)
+    dev: String,
     tx: mpsc::UnboundedSender<String>,
 }
 
@@ -1071,8 +1144,8 @@ async fn run_socket(st: AppState, room_id: String, claims: Claims, q: DevQuery, 
     });
 
     let id = st.next_id.fetch_add(1, Ordering::Relaxed);
-    let me = Me { id: claims.id.clone(), name: claims.name.clone(), role: claims.role.clone(), tx: tx.clone() };
-    join_room(&st, &room_id, id, &me, dual::clean_dev(&q.dev));
+    let me = Me { id: claims.id.clone(), name: claims.name.clone(), role: claims.role.clone(), dev: dual::clean_dev(&q.dev), tx: tx.clone() };
+    join_room(&st, &room_id, id, &me, me.dev.clone());
     // 들어오는 사이에 정지되었으면 내보낸다
     if auth::verify_token(&st.cfg, &q.token).is_none() {
         let _ = tx.send(KICKED.to_string());
@@ -1361,6 +1434,15 @@ fn handle(st: &AppState, room_id: &str, me: &Me, msg: Value) {
     }
 
     // 내 두 컴퓨터 사이의 일은 녹화에 남기지 않는다
+    if t == "DUAL_REMOTE" {
+        // 수강생 기능이다
+        if !auth::is_staff(&me.role) {
+            if let Some(room) = lock(st).get(room_id) {
+                room.dual_remote(&me.id, &me.dev, &p);
+            }
+        }
+        return;
+    }
     if matches!(t, "DUAL_SWAP" | "DUAL_OFF" | "CLIP_CLEAR") {
         if let Some(room) = lock(st).get_mut(room_id) {
             match t {
@@ -1690,5 +1772,36 @@ fn handle(st: &AppState, room_id: &str, me: &Me, msg: Value) {
             room.broadcast(&json!({"type": t, "payload": {"name": me.name}}), Some("teacher"));
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_own_ip, video_folder};
+
+    #[test]
+    fn opens_only_folders_inside_recordings() {
+        let base = tempfile::tempdir().unwrap();
+        std::fs::create_dir(base.path().join("r1")).unwrap();
+        let p = std::path::absolute(base.path()).unwrap();
+        assert_eq!(video_folder(base.path(), "r1"), p.join("r1"));
+        for other in ["none", "..", "../..", "/etc", ""] {
+            assert_eq!(video_folder(base.path(), other), p, "{other}");
+        }
+    }
+
+    #[test]
+    fn only_this_computers_addresses_count_as_local() {
+        for own in ["127.0.0.1", "::1", "::ffff:127.0.0.1"] {
+            assert!(is_own_ip(own.parse().unwrap()), "{own}");
+        }
+        // 문서용으로 비워 둔 주소라 어떤 컴퓨터에도 없다
+        for other in ["192.0.2.7", "203.0.113.9", "0.0.0.0"] {
+            assert!(!is_own_ip(other.parse().unwrap()), "{other}");
+        }
+        let s = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+        if s.connect("192.0.2.1:9").is_ok() {
+            assert!(is_own_ip(s.local_addr().unwrap().ip()), "내부망 IP");
+        }
     }
 }

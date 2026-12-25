@@ -52,6 +52,30 @@ pub fn image_type(b: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// 화면 조작 메시지에서 정해진 값만 남긴다
+fn clean_remote(p: &Value) -> Option<Value> {
+    let kind = p["kind"].as_str().filter(|k| ["ask", "allow", "deny", "move", "click", "scroll", "text", "stop"].contains(k))?;
+    let num = |key: &str, max: f64| p[key].as_f64().filter(|v| v.is_finite()).unwrap_or(0.0).clamp(-max, max);
+    let mut v = json!({"kind": kind});
+    match kind {
+        "allow" => v["aspect"] = json!(num("aspect", 10.0).max(0.1)),
+        "move" | "click" | "scroll" => {
+            v["x"] = json!(num("x", 1.0).max(0.0));
+            v["y"] = json!(num("y", 1.0).max(0.0));
+            if kind == "scroll" {
+                v["dx"] = json!(num("dx", 2000.0));
+                v["dy"] = json!(num("dy", 2000.0));
+            }
+        }
+        "text" => {
+            v["text"] = json!(p["text"].as_str().unwrap_or("").chars().take(500).collect::<String>());
+            v["enter"] = json!(p["enter"] == true);
+        }
+        _ => {}
+    }
+    Some(v)
+}
+
 /// 브라우저가 만든 컴퓨터 번호. 형식이 다르면 없는 것으로 본다.
 pub fn clean_dev(dev: &str) -> String {
     let ok = (8..=64).contains(&dev.len()) && dev.bytes().all(|b| b.is_ascii_alphanumeric());
@@ -110,6 +134,20 @@ impl Room {
                 _ => "",
             };
             m.send(&json!({"type": "DUAL", "payload": {"screens": screens, "role": role, "off": d.off}}));
+        }
+    }
+
+    /// 내 다른 컴퓨터의 강의 화면 조작. 보낸 컴퓨터를 뺀 내 컴퓨터(`to`가 있으면 그 한 대)에만 전한다
+    pub fn dual_remote(&self, account: &str, from: &str, p: &Value) {
+        let Some(mut msg) = clean_remote(p) else { return };
+        if from.is_empty() {
+            return;
+        }
+        let to = clean_dev(p["to"].as_str().unwrap_or(""));
+        msg["from"] = json!(from);
+        let msg = json!({"type": "DUAL_REMOTE", "payload": msg});
+        for m in self.members.iter().filter(|m| m.account == account && !m.dev.is_empty() && m.dev != from && (to.is_empty() || m.dev == to)) {
+            m.send(&msg);
         }
     }
 

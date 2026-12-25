@@ -104,7 +104,7 @@ $("recs").onclick=e=>{const b=e.target.closest("button");if(b)load(b.dataset.r)}
 (async()=>{const r=TOKEN&&await fetch(SV+"/api/me?token="+encodeURIComponent(TOKEN)).catch(()=>null);
  if(r&&r.ok&&(await r.json()).role!=="student"){$("adv").hidden=false;$("allBox").hidden=!ROOM}list()})();
 // ---- 영상 ---- MediaMTX 재생 서버에서 이 녹화와 시간이 겹치는 영상을 찾는다. 녹화 시작 시각(wall)으로 맞추므로 손으로 맞출 필요가 없다.
-let PLAYBACK="http://"+new URL(SV).hostname+":9996",segs=[],wall=0,vurl=null,gen=0;
+let PLAYBACK=new URL(SV).protocol==="https:"?SV+"/playback":"http://"+new URL(SV).hostname+":9996",segs=[],wall=0,vurl=null,gen=0;
 async function load(id){const g=++gen;curRec=id;document.querySelectorAll("#recs button").forEach(b=>b.classList.toggle("on",b.dataset.r===id));
  v.pause();v.removeAttribute("src");v.load();$("ctl").classList.add("off");$("seg").hidden=true;$("off").value=0;events=[];segs=[];redraw();say("불러오는 중…");
  const r=await fetch(SV+"/api/recordings/"+id.split("/").map(encodeURIComponent).join("/")+"?token="+encodeURIComponent(TOKEN)).catch(()=>null);if(g!==gen)return;

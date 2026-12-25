@@ -9,6 +9,8 @@ pub struct Config {
     /// 계정 DB. `from_env`는 메모리 DB로 시작하고, 서버는 `open_db`로 파일을 연다.
     pub accounts: Arc<Accounts>,
     pub recordings_dir: PathBuf,
+    /// 영상 서버가 녹화를 저장하는 폴더(mediamtx.yml의 recordPath). "녹화 폴더 열기"에서 쓴다
+    pub video_dir: PathBuf,
     pub chatlog_dir: PathBuf,
     pub upload_dir: PathBuf,
     /// 송출 서버(restream-rs) 주소. 비어 있으면 YouTube 송출 기능이 꺼진다.
@@ -19,6 +21,16 @@ pub struct Config {
     pub restream_secret: String,
     /// 디스코드 API 주소(시험할 때만 바꾼다)
     pub discord_api: String,
+    /// HTTPS 화면의 영상 요청을 전달할 영상 서버 주소
+    pub media_url: String,
+    pub playback_url: String,
+    /// 기기에 설치할 로컬 인증기관 인증서(HTTPS를 켰을 때)
+    pub ca_pem: Option<String>,
+}
+
+/// 계정 DB와 인증서를 두는 곳
+pub fn data_dir() -> PathBuf {
+    env_or("DATA_DIR", "server/data").into()
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -31,18 +43,22 @@ impl Config {
             secret: random_bytes::<32>().to_vec(),
             accounts: Arc::new(Accounts::memory()),
             recordings_dir: env_or("RECORDINGS_DIR", "server/recordings").into(),
+            video_dir: env_or("VIDEO_DIR", "recordings/video").into(),
             chatlog_dir: env_or("CHATLOG_DIR", "server/chatlogs").into(),
             upload_dir: env_or("UPLOAD_DIR", "server/uploads").into(),
             restream_url: std::env::var("RESTREAM_URL").ok().map(|u| u.trim_end_matches('/').to_string()).filter(|u| !u.is_empty()),
             paint_app: std::env::var_os("PAINT_APP").map(PathBuf::from),
             restream_secret: env_or("RESTREAM_SECRET", ""),
             discord_api: env_or("DISCORD_API", crate::discord::API),
+            media_url: env_or("MEDIA_URL", "http://127.0.0.1:8889").trim_end_matches('/').to_string(),
+            playback_url: env_or("PLAYBACK_URL", "http://127.0.0.1:9996").trim_end_matches('/').to_string(),
+            ca_pem: None,
         }
     }
 
     /// 계정 DB 파일을 열고 서명 키를 정한다. 환경변수로 강의자 비밀번호를 정했으면 그 계정도 맞춘다.
     pub fn open_db(&mut self) -> Result<(), String> {
-        let path = PathBuf::from(env_or("DATA_DIR", "server/data")).join("lecture.db");
+        let path = data_dir().join("lecture.db");
         let db = Accounts::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if env_or("RESET_STAFF", "") == "1" {
             db.remove_staff();

@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "share",
+  "description": "마우스 공유 창은 공유 기능만 부를 수 있다. 강의 화면에는 주지 않는다.",
+  "windows": [
+    "share"
+  ],
+  "permissions": [
+    "allow-share-status",
+    "allow-share-listen",
+    "allow-share-connect",
+    "allow-share-allow",
+    "allow-share-stop"
+  ]
+}

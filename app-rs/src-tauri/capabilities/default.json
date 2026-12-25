@@ -7,6 +7,7 @@
   ],
   "permissions": [
     "allow-open-server",
+    "allow-open-share",
     "core:app:allow-version"
   ]
 }

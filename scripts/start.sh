@@ -44,4 +44,5 @@ for n in server mediamtx; do
     || { echo "$n 시작 실패 — 로그: $RUN/$n.log"; tail -5 "$RUN/$n.log"; }
 done
 echo "접속: http://localhost:${PORT:-8765}  (다른 PC: http://${IP:-<서버IP>}:${PORT:-8765})"
+[ "${HTTPS_PORT:-8443}" = 0 ] || echo "HTTPS: https://${IP:-<서버IP>}:${HTTPS_PORT:-8443}  (처음 쓰는 기기는 인증서 설치: docs/manual.md)"
 echo "로그: $RUN/server.log, $RUN/mediamtx.log"

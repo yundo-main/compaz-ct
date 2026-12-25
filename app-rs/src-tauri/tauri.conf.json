@@ -5,6 +5,8 @@
   "build": {
     "frontendDist": [
       "../ui/connect.html",
+      "../ui/share.html",
+      "../ui/share.js",
       "../../web/index.html",
       "../../web/replay.html"
     ]
